@@ -254,7 +254,7 @@ preload().catch((err) => {
 });
 
 // Cloudio canta el gozo; listo() se llama cuando termina (LIBRO_DESPUES s después del baile) o si lo detienen
-const LIBRO_DESPUES = 2; // s entre el fin del baile y abrir la novena
+const LIBRO_DESPUES = 0; // s extra entre el fin del baile (y de la música) y abrir la novena
 async function cantarGozo(listo, { soloSiTermina = false } = {}) {
   if (isPlaying()) stop();
   starting = true;

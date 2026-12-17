@@ -10,7 +10,7 @@ export const MUSICA_URL = 'Assets/navidad/gozo_musica.mp3';
 
 const MUSICA_VOLUMEN = 0.35; // música de fondo respecto a la voz (0 a 1)
 const VOZ_RETRASO = 0; // s: cuánto después de la música empieza la voz
-const MUSICA_COLA = 6; // s de música que siguen después de la voz (ahí Cloudio baila)
+const MUSICA_COLA = 3; // s de música que siguen después de la voz (ahí Cloudio baila); al acabar sale la novena
 const MUSICA_FUNDIDO = 1.5; // s: al final de esa cola la música se apaga suave
 const CAMBIO_MIN = 0.07; // s: una forma de boca dura al menos esto (más alto = boca más tranquila)
 const SILENCIO_DB = -52; // por debajo de esto la boca descansa
