@@ -1,0 +1,57 @@
+/* Splash de entrada. GENERADO por tools/splash-desde-intro.py */
+#cloudio-splash{
+  --cs-ink:#0f2a52; --cs-muted:#4f6a8f; --cs-line:rgba(15,42,82,.14);
+  --cs-red:#d8323b; --cs-red2:#b81f29; --cs-panel:rgba(255,255,255,.82);
+  position:fixed;inset:0;z-index:2147483000;background:#cfe6fb;color:var(--cs-ink);
+  font-family:"Poppins",system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden;
+  transition:opacity .7s ease, visibility 0s linear .7s;
+}
+#cloudio-splash.cs-out{opacity:0;visibility:hidden;pointer-events:none}
+#cloudio-splash [hidden]{display:none!important}
+#ni-stage{position:absolute;inset:0;display:block;width:100%;height:100%;transition:transform .9s cubic-bezier(.5,0,.2,1)}
+#cloudio-splash.cs-out #ni-stage{transform:scale(1.08)}
+@font-face{font-family:"Cloudio Eras";src:local("Eras Light ITC"),local("ErasITC-Light"),local("ITC Eras Light"),local("Eras ITC Light"),local("ErasLightITC")}
+#ni-title{font-family:"Cloudio Eras","Eras Light ITC","ITC Eras","Didact Gothic","Century Gothic",system-ui,sans-serif;fill:#10305c}
+#cloudio-splash .bgc .m{fill:#ffffff} #cloudio-splash .bgc .s{fill:#cfe1f5}
+#cloudio-splash .gc .m{fill:#ffffff} #cloudio-splash .gc .s{fill:#c4d9f1}
+#cloudio-splash .puff{fill:#ffffff}
+
+/* Inicio: la nube (en el SVG, #ni-start) con un caramelo de menta que es el botón de play */
+#ni-start{transition:opacity .45s ease}
+#ni-start.cs-go{opacity:0}
+.cs-ui{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;transition:opacity .4s ease,transform .4s ease}
+.cs-ui.cs-go{opacity:0;transform:scale(.85)}
+.cs-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.cs-play{--d:clamp(104px,15vmin,140px);position:relative;width:var(--d);height:var(--d);margin-top:calc(var(--d)*.1);padding:0;border:0;border-radius:50%;
+  background:none;cursor:pointer;pointer-events:auto;filter:drop-shadow(0 10px 16px rgba(150,20,30,.35));transition:transform .2s ease}
+.cs-play:disabled{cursor:progress}
+.cs-ready .cs-play{animation:cs-latido 1.6s ease-in-out infinite}
+.cs-ready .cs-play:hover{animation:none;transform:scale(1.08)}
+.cs-play:focus-visible,.cs-skip:focus-visible{outline:3px solid #1b55a3;outline-offset:6px}
+@keyframes cs-latido{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
+/* envoltorio del caramelo (los dos lazos de plástico a los lados) */
+.cs-play::before,.cs-play::after{content:"";position:absolute;top:50%;width:46%;height:56%;translate:0 -50%;z-index:-1;
+  background:linear-gradient(0deg,rgba(255,255,255,.35),rgba(255,255,255,0) 50%,rgba(255,255,255,.35)),repeating-linear-gradient(0deg,#e3262f 0 5px,#fff 5px 10px)}
+.cs-play::before{right:84%;clip-path:polygon(0 0,100% 38%,100% 62%,0 100%,14% 50%)}
+.cs-play::after{left:84%;clip-path:polygon(100% 0,0 38%,0 62%,100% 100%,86% 50%)}
+.cs-candy{position:absolute;inset:7%;border-radius:50%;
+  background:radial-gradient(circle at 34% 28%,rgba(255,255,255,.85) 0 8%,rgba(255,255,255,0) 30%),
+    repeating-conic-gradient(from 8deg,#e3262f 0 18deg,#ffffff 18deg 36deg);
+  box-shadow:0 0 0 4px #fff,inset 0 -8px 14px rgba(120,0,15,.28),inset 0 6px 10px rgba(255,255,255,.5);animation:cs-girar 14s linear infinite}
+.cs-loading .cs-candy{animation-duration:3s}
+@keyframes cs-girar{to{transform:rotate(360deg)}}
+.cs-candy-centro{position:absolute;inset:31%;border-radius:50%;background:radial-gradient(circle at 40% 35%,#fff,#f1f1f1);
+  display:grid;place-items:center;box-shadow:0 2px 8px rgba(110,0,10,.3)}
+.cs-candy-centro svg{width:52%;height:52%;margin-left:10%;fill:#d61f2b;transition:opacity .3s ease,transform .3s ease}
+.cs-loading .cs-candy-centro svg{opacity:0;transform:scale(.5)}
+.cs-anillo{position:absolute;inset:-9%;width:118%;height:118%;rotate:-90deg;transition:opacity .4s ease}
+.cs-anillo circle{fill:none;stroke-width:4;stroke-linecap:round}
+.cs-anillo .fondo{stroke:rgba(255,255,255,.75)}
+.cs-anillo .lleno{stroke:#e3262f;stroke-dasharray:100;stroke-dashoffset:100;transition:stroke-dashoffset .25s ease}
+.cs-ready .cs-anillo{opacity:0}
+.cs-skip{position:absolute;top:max(18px,env(safe-area-inset-top,0px));right:max(18px,env(safe-area-inset-right,0px));appearance:none;font:inherit;font-size:13px;font-weight:500;
+  color:var(--cs-ink);background:var(--cs-panel);border:1px solid var(--cs-line);border-radius:999px;height:34px;padding:0 14px;cursor:pointer;backdrop-filter:blur(6px);
+  animation:cs-in .4s ease .6s both}
+.cs-skip:hover{background:#fff}
+@keyframes cs-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.cs-skip,.cs-candy,.cs-ready .cs-play{animation:none}#ni-stage{transition:none}}

@@ -1,0 +1,12 @@
+{
+  "clip": "Drinking",
+  "tiempo": 1.0,
+  "gorro": {
+    "archivo": "Assets/navidad/gorro_cloudio.glb",
+    "hueso": "mixamorigHead"
+  },
+  "taza": {
+    "archivo": "Assets/navidad/taza_cloudio.glb",
+    "hueso": "mixamorigLeftHand"
+  }
+}

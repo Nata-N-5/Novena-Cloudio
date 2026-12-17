@@ -1,0 +1,63 @@
+{
+  "base": "../modelos final/CloudioLipsync_original.glb",
+  "salida": "../modelos final/CloudioLipsync.glb",
+  "enElSitioCm": 15,
+  "conservar": [
+    "Rumba",
+    "Salsa",
+    "Northern Soul Spin"
+  ],
+  "animaciones": [
+    {
+      "nombre": "Drinking",
+      "fbx": "../modelos final/fbx/Drinking.fbx",
+      "correcciones": {
+        "LeftArm": {
+          "apertura": 22
+        },
+        "LeftForeArm": {
+          "giro": 28
+        },
+        "Neck": {
+          "inclinacion": -15
+        },
+        "LeftShoulder": {
+          "inclinacion": -4,
+          "tramo": [
+            2.0,
+            3.4,
+            4.8,
+            5.7
+          ]
+        },
+        "Head": {
+          "inclinacion": -20,
+          "tramo": [
+            2.2,
+            3.5,
+            4.8,
+            5.6
+          ]
+        }
+      },
+      "nivelar": {
+        "hueso": "LeftHand",
+        "tiempo": 1.0,
+        "max": 50
+      },
+      "ajusteBlender": "ajustes/Drinking.json"
+    },
+    {
+      "nombre": "Happy Idle",
+      "fbx": "../modelos final/fbx/Happy Idle.fbx",
+      "correcciones": {
+        "Neck": {
+          "inclinacion": -15
+        },
+        "Head": {
+          "inclinacion": -12
+        }
+      }
+    }
+  ]
+}

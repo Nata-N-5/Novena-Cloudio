@@ -1,0 +1,497 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Cloudio Novena</title>
+
+  <script>
+    // ==========================================================
+    //  SPLASH DE ENTRADA      true = se muestra · false = se salta
+    // ==========================================================
+    const MOSTRAR_SPLASH = true;
+  </script>
+
+  <link rel="stylesheet" href="splash/splash.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Didact+Gothic&display=swap" rel="stylesheet" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet" />
+  <!-- Raleway: la fuente del PDF de la novena (para las oraciones que la revista escribe encima) -->
+  <link href="https://fonts.googleapis.com/css2?family=Raleway:wght@400;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #06070a;
+      --panel: rgba(13, 16, 24, 0.78);
+      --line: rgba(255, 255, 255, 0.09);
+      --text: #e8ecf4;
+      --muted: #8b94a7;
+      --primary: #2f6bff;
+      --primary-hi: #4b82ff;
+      --danger: #e5484d;
+      --danger-hi: #f2555a;
+      --field: rgba(255, 255, 255, 0.035);
+      --field-line: rgba(255, 255, 255, 0.16);
+      --off: #6b7385;
+      --wait: #f5a524;
+      --ok: #30c27a;
+      --live: #4b9dff;
+    }
+
+    html, body { margin: 0; height: 100%; overflow: hidden; background: radial-gradient(circle at 50% 40%, #262c3d, #12151e 55%, var(--bg)); color: var(--text); font-family: Poppins, system-ui, sans-serif; }
+    canvas { display: block; cursor: grab; touch-action: none; }
+    button, label.btn { font: inherit; }
+
+    /* --- Panel inferior --- */
+    #panel {
+      position: fixed; left: 50%; bottom: 60px; transform: translateX(-50%);
+      width: min(540px, calc(100% - 32px)); box-sizing: border-box;
+      padding: 16px 18px 18px; border: 1px solid var(--line); border-radius: 18px;
+      background: var(--panel); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+    }
+
+    .status { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 12px; font-size: 13px; color: var(--muted); }
+    .status .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--off); }
+    .status[data-state="connecting"] .dot { background: var(--wait); animation: pulse 1s ease-in-out infinite; }
+    .status[data-state="connected"] .dot { background: var(--ok); }
+    .status[data-state="listening"] .dot { background: var(--live); animation: pulse 0.8s ease-in-out infinite; }
+    .status[data-state="speaking"] .dot { background: var(--live); box-shadow: 0 0 10px var(--live); }
+    .status[data-state="error"] .dot { background: var(--danger); }
+    .status[data-state="connected"], .status[data-state="listening"], .status[data-state="speaking"] { color: var(--text); }
+    @keyframes pulse { 50% { opacity: 0.35; transform: scale(0.8); } }
+
+    .row { display: flex; gap: 10px; align-items: center; }
+    .row.main > .btn { flex: 1; min-width: 0; }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+      height: 50px; padding: 0 18px; box-sizing: border-box; border-radius: 12px;
+      font-size: 15px; font-weight: 500; white-space: nowrap; cursor: pointer; user-select: none;
+      border: 1px solid transparent; color: var(--text);
+      transition: background 0.15s, border-color 0.15s, box-shadow 0.15s, opacity 0.15s, transform 0.08s;
+    }
+    .btn:active:not(:disabled) { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.45; cursor: default; }
+    .btn:focus-visible { outline: 2px solid var(--primary-hi); outline-offset: 2px; }
+    .btn .label { overflow: hidden; text-overflow: ellipsis; }
+    .icon { width: 22px; height: 22px; flex: none; }
+
+    .btn.primary { background: linear-gradient(180deg, var(--primary-hi), var(--primary)); box-shadow: 0 6px 20px rgba(47, 107, 255, 0.35); }
+    .btn.primary:hover:not(:disabled) { background: linear-gradient(180deg, #5b8eff, var(--primary-hi)); }
+    .btn.primary.active { background: linear-gradient(180deg, var(--danger-hi), var(--danger)); box-shadow: 0 6px 20px rgba(229, 72, 77, 0.3); }
+
+    .btn.secondary { background: var(--field); border-color: var(--field-line); }
+    .btn.secondary:hover:not(:disabled) { background: rgba(255, 255, 255, 0.07); }
+    .btn.secondary.active { background: rgba(75, 157, 255, 0.18); border-color: var(--live); box-shadow: 0 0 0 3px rgba(75, 157, 255, 0.15); }
+    .btn.secondary.active .icon { color: var(--live); animation: pulse 0.8s ease-in-out infinite; }
+
+    /* Iconos que cambian según el estado */
+        @media (max-width: 460px) {
+      #panel { padding: 14px 14px 16px; }
+      .btn { font-size: 14px; gap: 8px; padding: 0 12px; }
+      .icon { width: 20px; height: 20px; }
+    }
+
+    /* --- Selector de fondo --- */
+    /* Barra de arriba a la derecha: rueda de configuración + selector de fondo */
+    #top-bar { position: fixed; top: 16px; right: 16px; z-index: 40; display: flex; align-items: flex-start; gap: 8px; }
+
+    /* --- Rueda de configuración (volumen) --- */
+    #settings { position: relative; }
+    #settings-btn {
+      width: 44px; height: 44px; display: grid; place-items: center; padding: 0; box-sizing: border-box;
+      border: 1px solid var(--line); border-radius: 50%; background: var(--panel); color: var(--muted); cursor: pointer;
+      backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); transition: color 0.15s, background 0.15s;
+    }
+    #settings-btn:hover, #settings-btn[aria-expanded="true"] { color: var(--text); background: rgba(30, 36, 50, 0.9); }
+    #settings-btn:focus-visible { outline: 2px solid var(--primary-hi); outline-offset: 2px; }
+    #settings-btn svg { width: 20px; height: 20px; transition: transform 0.4s ease; }
+    #settings-btn[aria-expanded="true"] svg { transform: rotate(60deg); }
+    #settings-menu {
+      position: absolute; top: 52px; right: 0; width: 260px; box-sizing: border-box; padding: 14px 16px 16px;
+      border: 1px solid var(--line); border-radius: 14px; background: rgba(13, 16, 24, 0.94);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5);
+      animation: chat-in 0.15s ease-out both;
+    }
+    #settings-menu[hidden] { display: none; }
+    #settings-menu h2 { margin: 0 0 12px; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+    #settings-menu label { display: block; margin-bottom: 8px; font-size: 13px; }
+    .vol-row { display: flex; align-items: center; gap: 10px; }
+    #vol-mute { width: 32px; height: 32px; flex: none; display: grid; place-items: center; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--text); cursor: pointer; }
+    #vol-mute:hover { background: rgba(255, 255, 255, 0.07); }
+    #vol-mute:focus-visible { outline: 2px solid var(--primary-hi); outline-offset: 2px; }
+    #vol-mute svg { width: 20px; height: 20px; }
+    #vol-mute .wave, #vol-mute .wave2 { transition: opacity 0.15s; }
+    #vol-mute .x { display: none; }
+    #vol-mute[data-level="0"] .wave, #vol-mute[data-level="0"] .wave2 { display: none; }
+    #vol-mute[data-level="0"] .x { display: inline; }
+    #vol-mute[data-level="1"] .wave2 { opacity: 0; }
+    #vol-range { flex: 1; min-width: 0; height: 4px; margin: 0; accent-color: var(--primary-hi); cursor: pointer; }
+    #vol-value { width: 38px; flex: none; text-align: right; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+    /* --- Leyenda temporal de animaciones --- */
+    #legend { position: fixed; top: 16px; left: 16px; max-height: calc(100% - 190px); overflow-y: auto; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: #c9d1de; font-size: 13px; backdrop-filter: blur(10px); }
+    #legend h2 { margin: 0 0 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+    #legend ul { list-style: none; margin: 0; padding: 0; }
+    #legend li { display: flex; align-items: center; gap: 8px; padding: 3px 6px; border-radius: 6px; cursor: pointer; }
+    #legend li:hover { background: rgba(255, 255, 255, 0.06); }
+    #legend li.active { background: rgba(47, 107, 255, 0.28); color: #fff; }
+    #legend kbd { min-width: 18px; padding: 1px 5px; border-radius: 4px; background: #2a3040; color: #fff; font: 600 12px ui-monospace, monospace; text-align: center; }
+    #legend p { margin: 8px 0 0; font-size: 11px; color: #6f7a8d; }
+    @keyframes chat-in { from { opacity: 0; transform: translateY(4px); } }
+
+    /* Botón Cantar gozo: rojo navideño */
+    #sing { flex: 1; background: linear-gradient(180deg, #e8413c, #b81f2a); box-shadow: 0 6px 20px rgba(200, 30, 40, 0.4); font-size: 16px; font-weight: 600; }
+    #sing:hover:not(:disabled) { background: linear-gradient(180deg, #f2564f, #c8283a); }
+    #sing.active { background: linear-gradient(180deg, #2f9d5b, #1d7442); box-shadow: 0 6px 20px rgba(30, 140, 80, 0.4); }
+    #sing .icon-stop, #sing.active .icon-note { display: none; }
+    #sing.active .icon-stop { display: block; }
+    @media (max-width: 760px) { #settings-menu { right: auto; left: 0; } }
+    /* --- Botón de la novena (junto a Cantar gozo) --- */
+    #novena { flex: none !important; color: #3b2304; background: linear-gradient(180deg, #ffd77a, #e9a92c); box-shadow: 0 6px 20px rgba(233, 169, 44, 0.35); font-weight: 600; }
+    #novena:hover:not(:disabled) { background: linear-gradient(180deg, #ffe39b, #f0b640); }
+
+    /* --- Estilo navideño de dulce: píldoras con relieve, borde y brillo (sobre la nieve, sin caja oscura) --- */
+    #panel { background: none; border: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; padding: 0; width: min(600px, calc(100% - 28px)); }
+    #panel .status {
+      width: fit-content; margin: 0 auto 14px; padding: 7px 16px 7px 13px; border-radius: 999px;
+      background: linear-gradient(180deg, #ffffff, #eef1f7); border: 2px solid #fff;
+      box-shadow: 0 3px 0 #c9cfdc, 0 8px 18px rgba(20, 30, 60, 0.22);
+      color: #1c2440 !important; font-size: 14px; font-weight: 600;
+    }
+    #panel .status .dot { width: 12px; height: 12px; box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.18); }
+    #panel .row.main { gap: 16px; }
+    #panel .btn {
+      position: relative; height: 58px; border-radius: 999px; font-size: 19px; font-weight: 700; gap: 12px; padding: 0 26px;
+      transition: transform 0.08s, box-shadow 0.08s, filter 0.15s;
+    }
+    #panel .btn .icon { width: 26px; height: 26px; }
+    #panel .btn:hover:not(:disabled) { filter: brightness(1.06); }
+    #panel .btn:active:not(:disabled) { transform: translateY(3px); }
+    /* brillo de arriba, como caramelo */
+    #panel .btn::before {
+      content: ''; position: absolute; left: 14px; right: 14px; top: 5px; height: 40%; border-radius: 999px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0)); pointer-events: none;
+    }
+    #sing {
+      color: #fff; background: linear-gradient(180deg, #ef3b34 0%, #d4202a 55%, #b5141f 100%);
+      border: 3px solid #8f0d16; text-shadow: 0 2px 0 rgba(110, 0, 10, 0.45);
+      box-shadow: inset 0 0 0 2px rgba(255, 140, 130, 0.55), 0 5px 0 #7a0a12, 0 10px 22px rgba(120, 10, 20, 0.35);
+    }
+    #sing:hover:not(:disabled) { background: linear-gradient(180deg, #ef3b34 0%, #d4202a 55%, #b5141f 100%); }
+    #sing:active:not(:disabled) { box-shadow: inset 0 0 0 2px rgba(255, 140, 130, 0.55), 0 2px 0 #7a0a12, 0 6px 14px rgba(120, 10, 20, 0.3); }
+    #sing.active {
+      background: linear-gradient(180deg, #3cbf6c 0%, #24a052 55%, #17823f 100%); border-color: #0f5f2c; text-shadow: 0 2px 0 rgba(0, 70, 20, 0.45);
+      box-shadow: inset 0 0 0 2px rgba(160, 255, 190, 0.5), 0 5px 0 #0c5226, 0 10px 22px rgba(10, 90, 40, 0.35);
+    }
+    #novena {
+      color: #3a2410; background: linear-gradient(180deg, #fff7e6 0%, #fbe9c8 60%, #f3d9a8 100%);
+      border: 3px solid #d29a4a; text-shadow: none;
+      box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.75), 0 5px 0 #b07a33, 0 10px 22px rgba(120, 80, 20, 0.28);
+    }
+    #novena:hover:not(:disabled) { background: linear-gradient(180deg, #fff7e6 0%, #fbe9c8 60%, #f3d9a8 100%); }
+    #novena:active:not(:disabled) { box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.75), 0 2px 0 #b07a33, 0 6px 14px rgba(120, 80, 20, 0.25); }
+    /* ramita de acebo en la esquina de Cantar gozo */
+    #sing .acebo { position: absolute; left: -20px; top: -26px; width: 64px; height: 57px; pointer-events: none; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.3)); }
+    @media (max-width: 460px) {
+      #panel .row.main { gap: 10px; }
+      #panel .btn { height: 52px; font-size: 16px; padding: 0 16px; gap: 8px; }
+      #panel .btn .icon { width: 22px; height: 22px; }
+      #sing .acebo { width: 42px; height: 38px; left: -12px; top: -18px; }
+    }
+
+    /* --- Revista de la novena (revista.js) --- */
+    #revista {
+      position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; align-content: center; gap: 14px;
+      background: radial-gradient(ellipse at 50% 40%, rgba(30, 45, 90, 0.82), rgba(3, 6, 18, 0.92));
+      backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+      opacity: 0; transition: opacity 0.45s ease; font-family: "Poppins", system-ui, sans-serif;
+    }
+    #revista.rv-abierta { opacity: 1; }
+    #revista[hidden] { display: none; }
+    #rv-escena { transform: perspective(1400px) translateY(40px) rotateX(18deg) scale(0.7); transition: transform 0.45s cubic-bezier(.2,.8,.2,1); }
+    #revista.rv-abierta #rv-escena { transform: none; }
+    #rv-libro { margin: 0 auto; filter: drop-shadow(0 26px 40px rgba(0, 0, 0, 0.55)); }
+    /* Zoom: el visor recorta y se desplaza; el libro crece adentro */
+    #rv-visor { display: flex; overflow: hidden; touch-action: none; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.35) transparent; }
+    #rv-visor > #rv-escena { margin: auto; flex: none; }
+    #revista.rv-zoom #rv-visor { overflow: auto; cursor: grab; border-radius: 10px; }
+    #revista.rv-zoom #rv-visor.rv-arrastrando { cursor: grabbing; }
+    #revista.rv-zoom #rv-libro { filter: none; }
+    #rv-zoom {
+      position: absolute; top: 16px; left: 16px; z-index: 2; display: flex; align-items: center; gap: 2px; padding: 3px;
+      border-radius: 24px; border: 1px solid rgba(255, 255, 255, 0.18); background: rgba(13, 16, 24, 0.6);
+    }
+    #rv-zoom button {
+      height: 36px; min-width: 36px; border: 0; border-radius: 18px; background: transparent; color: #fff; cursor: pointer;
+      font: 600 20px/1 "Poppins", system-ui, sans-serif;
+    }
+    #rv-zoom button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.12); }
+    #rv-zoom button:disabled { opacity: 0.35; cursor: default; }
+    #rv-zoom #rv-zoom-val { min-width: 64px; font-size: 13px; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+    #rv-zoom #rv-zoom-val svg { width: 15px; height: 15px; flex: none; }
+    .rv-pagina { background: #fff; overflow: hidden; container-type: inline-size; }
+    /* Oraciones que no están en el PDF: mismo tamaño y fuente que las páginas del PDF (578 pt de ancho) */
+    .rv-extra { position: absolute; left: 22.7%; top: 20.4%; width: 57.5%; font-family: "Raleway", sans-serif; color: #000; pointer-events: none; }
+    .rv-extra h2 { position: relative; display: inline-block; margin: 0 0 3.4cqw; font-weight: 800; font-size: 4.9cqw; line-height: 1.5; color: #a45615; }
+    .rv-extra p { margin: 0 0 1.9cqw; font-size: 2.2cqw; line-height: 1.6; text-align: justify; hyphens: auto; }
+    .rv-resalte.rv-relleno { inset: -0.6cqw -1.5cqw -0.4cqw -1.5cqw; }
+    .rv-resalte.rv-titulo { background: rgba(255, 214, 90, 0.34); }
+    .rv-pagina img { display: block; width: 100%; height: 100%; object-fit: cover; user-select: none; pointer-events: none; }
+    .rv-resalte {
+      position: absolute; border-radius: 10px; pointer-events: none; opacity: 0; transform: scale(0.97);
+      background: rgba(255, 214, 90, 0.28); box-shadow: 0 0 0 2px rgba(240, 170, 30, 0.9), 0 0 22px 4px rgba(255, 200, 60, 0.55);
+      mix-blend-mode: multiply; transition: opacity 0.4s ease, transform 0.4s ease;
+    }
+    .rv-resalte.on { opacity: 1; transform: none; animation: rv-brillo 1.8s ease-in-out infinite; }
+    @keyframes rv-brillo { 50% { box-shadow: 0 0 0 2px rgba(240, 170, 30, 1), 0 0 30px 8px rgba(255, 200, 60, 0.75); } }
+    .rv-barra { display: flex; align-items: center; justify-content: center; gap: 12px; }
+    .rv-barra .btn { height: 44px; font-size: 14px; }
+    .rv-barra .btn.secondary { color: #e9eefb; }
+    #rv-sig { background: linear-gradient(180deg, #4b8bff, #2f6df5); color: #fff; box-shadow: 0 6px 20px rgba(47, 107, 255, 0.35); }
+    #revista.rv-gozos #rv-sig { background: linear-gradient(180deg, #f0474d, #c8262f); box-shadow: 0 6px 22px rgba(229, 72, 77, 0.45); animation: rv-llamar 1.6s ease-in-out infinite; }
+    @keyframes rv-llamar { 50% { transform: scale(1.04); } }
+    #rv-pag { min-width: 74px; text-align: center; font-size: 13px; color: #c9d4ee; font-variant-numeric: tabular-nums; }
+    #rv-aviso { margin: 0; font-size: 13px; color: #ffe39b; text-align: center; padding: 0 16px; }
+    /* Barra de partes de la novena: dónde van */
+    #rv-pasos {
+      display: flex; align-items: center; gap: 6px; max-width: calc(100vw - 24px); overflow-x: auto; padding: 4px 6px;
+      scrollbar-width: none;
+    }
+    @media (max-width: 860px) { #rv-pasos { margin-top: 46px; } } /* que no quede debajo del zoom y la X */
+    #rv-pasos::-webkit-scrollbar { display: none; }
+    #rv-dia {
+      flex: none; height: 32px; padding: 0 8px; border-radius: 16px; border: 1px solid rgba(255, 215, 122, 0.55);
+      background: rgba(13, 16, 24, 0.7); color: #ffe39b; font: 600 13px "Poppins", system-ui, sans-serif; cursor: pointer;
+    }
+    #rv-dia option { color: #111; background: #fff; }
+    .rv-paso {
+      flex: none; height: 32px; padding: 0 12px; border-radius: 16px; border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(13, 16, 24, 0.55); color: #c9d4ee; font: 500 13px "Poppins", system-ui, sans-serif; cursor: pointer; white-space: nowrap;
+      transition: background 0.3s, color 0.3s, transform 0.3s;
+    }
+    .rv-paso:hover { background: rgba(255, 255, 255, 0.12); }
+    .rv-paso.hecho { color: #9fe0b0; }
+    .rv-paso.hecho::before { content: "✓ "; }
+    .rv-paso.actual { background: linear-gradient(180deg, #ffd77a, #e9a92c); color: #3b2304; border-color: transparent; font-weight: 600; transform: scale(1.06); box-shadow: 0 0 16px rgba(255, 200, 60, 0.5); }
+    #rv-cerrar {
+      position: absolute; top: 16px; right: 16px; z-index: 2; width: 42px; height: 42px; border-radius: 50%; cursor: pointer;
+      border: 1px solid rgba(255, 255, 255, 0.18); background: rgba(13, 16, 24, 0.6); color: #fff; font-size: 22px; line-height: 1;
+    }
+    #rv-cerrar:hover { background: rgba(255, 255, 255, 0.12); }
+    #rv-reiniciar {
+      position: absolute; top: 16px; right: 68px; z-index: 2; height: 42px; padding: 0 16px; border-radius: 21px; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 8px; white-space: nowrap;
+      border: 1px solid rgba(255, 255, 255, 0.18); background: rgba(13, 16, 24, 0.6); color: #fff; font: 600 14px "Poppins", system-ui, sans-serif;
+      transition: background 0.2s, border-color 0.2s;
+    }
+    #rv-reiniciar svg { width: 18px; height: 18px; flex: none; }
+
+    /* --- Botones de oraciones (a la derecha del libro; en pantallas angostas, en fila debajo) --- */
+    #rv-oraciones { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+    #rv-oraciones button {
+      display: inline-flex; align-items: center; gap: 10px; height: 46px; padding: 0 20px; border-radius: 999px; cursor: pointer; white-space: nowrap;
+      color: #3a2410; font: 700 15px "Poppins", system-ui, sans-serif;
+      background: linear-gradient(180deg, #fff7e6 0%, #fbe9c8 60%, #f3d9a8 100%); border: 3px solid #d29a4a;
+      box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.75), 0 4px 0 #b07a33, 0 8px 18px rgba(0, 0, 0, 0.3);
+      transition: transform 0.08s, box-shadow 0.08s, filter 0.15s;
+    }
+    #rv-oraciones button:hover { filter: brightness(1.05); }
+    #rv-oraciones button:active { transform: translateY(3px); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.75), 0 1px 0 #b07a33, 0 4px 10px rgba(0, 0, 0, 0.3); }
+    #rv-oraciones .cruz { color: #b5141f; font-size: 16px; }
+    @media (min-width: 1100px) {
+      #rv-oraciones { position: absolute; right: 28px; top: 50%; transform: translateY(-50%); flex-direction: column; align-items: stretch; gap: 18px; width: 220px; }
+      #rv-oraciones button { justify-content: flex-start; }
+    }
+    @media (max-width: 560px) { #rv-oraciones { gap: 6px; } #rv-oraciones button { height: 38px; padding: 0 12px; font-size: 12px; gap: 6px; border-width: 2px; } }
+
+    /* Ventana con la oración: dos colores, quien dirige y lo que responden todos */
+    #rv-rezo { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; padding: 20px; background: rgba(3, 6, 18, 0.55); }
+    #rv-rezo[hidden] { display: none; }
+    .rv-rezo-hoja {
+      position: relative; width: min(560px, 100%); max-height: calc(100% - 40px); overflow-y: auto; box-sizing: border-box; padding: 30px 34px 32px;
+      border-radius: 22px; background: linear-gradient(180deg, #fffaf0, #fbefd6); border: 4px solid #d29a4a;
+      box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.8), 0 6px 0 #b07a33, 0 24px 60px rgba(0, 0, 0, 0.5);
+      font-family: Raleway, "Poppins", system-ui, sans-serif; color: #3a2410; animation: rv-rezo-entra 0.25s ease-out;
+    }
+    @keyframes rv-rezo-entra { from { opacity: 0; transform: translateY(12px) scale(0.97); } }
+    .rv-rezo-hoja h2 { margin: 0 0 8px; font: 800 28px Raleway, sans-serif; color: #9c4a12; }
+    .rv-rezo-guia-leyenda { display: flex; gap: 18px; margin: 0 0 18px; font: 600 13px "Poppins", sans-serif; }
+    .rv-rezo-guia-leyenda .guia { color: #3a2410; }
+    .rv-rezo-guia-leyenda .todos { color: #b5141f; }
+    #rv-rezo-texto p { margin: 0 0 14px; font-size: 19px; line-height: 1.6; }
+    #rv-rezo-texto .guia { color: #3a2410; font-weight: 400; }
+    #rv-rezo-texto .todos { color: #b5141f; font-weight: 800; padding-left: 14px; border-left: 4px solid #e8b3b3; }
+    #rv-rezo-texto .quien { display: block; margin-bottom: 2px; font: 700 11px "Poppins", sans-serif; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.7; }
+    #rv-rezo-cerrar {
+      position: absolute; top: 12px; right: 12px; width: 38px; height: 38px; border-radius: 50%; cursor: pointer; font-size: 22px; line-height: 1;
+      border: 2px solid #d29a4a; background: #fff7e6; color: #3a2410;
+    }
+    #rv-rezo-cerrar:hover { background: #fbe9c8; }
+    @media (max-width: 560px) { .rv-rezo-hoja { padding: 24px 20px; } .rv-rezo-hoja h2 { font-size: 23px; } #rv-rezo-texto p { font-size: 17px; } }
+    #rv-reiniciar:hover { background: rgba(255, 255, 255, 0.12); }
+    #rv-reiniciar.armado { background: linear-gradient(180deg, #e8413c, #b81f2a); border-color: #8f0d16; }
+    @media (max-width: 760px) { #rv-reiniciar span { display: none; } #rv-reiniciar { width: 42px; padding: 0; justify-content: center; } #rv-reiniciar.armado { width: auto; padding: 0 14px; } #rv-reiniciar.armado span { display: inline; font-size: 12px; } }
+
+    /* --- Logo de Calltech (arriba a la izquierda, sobre la escena) --- */
+    #logo-calltech { position: fixed; top: 40px; left: 42px; z-index: 30; width: clamp(130px, 14vw, 220px); height: auto; pointer-events: none; user-select: none; filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.45)); }
+    #legend { top: 84px; }
+    @media (prefers-reduced-motion: reduce) { #rv-escena, #revista { transition: none; } .rv-resalte.on, #revista.rv-gozos #rv-sig { animation: none; } }
+  </style>
+  <!-- Cambio de páginas tipo revista (StPageFlip, MIT) -->
+  <script src="https://cdn.jsdelivr.net/npm/page-flip@2.0.7/dist/js/page-flip.browser.js"></script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- SPLASH-INICIO: generado por tools/splash-desde-intro.py. Se enciende o apaga con MOSTRAR_SPLASH en el <head> -->
+  <div id="cloudio-splash" role="dialog" aria-label="Cargando Cloudio">
+    <svg id="ni-stage" viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice" shape-rendering="geometricPrecision" aria-hidden="true">
+        <defs>
+          <linearGradient id="ni-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eaf5ff"/><stop offset="1" stop-color="#a7cff3"/></linearGradient>
+          <radialGradient id="ni-glow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ffffff" stop-opacity=".6"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient>
+          <radialGradient id="ni-bRed" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#ff8a8a"/><stop offset=".55" stop-color="#e0303a"/><stop offset="1" stop-color="#a3121c"/></radialGradient>
+          <radialGradient id="ni-bGold" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#fff1b0"/><stop offset=".55" stop-color="#f2be2e"/><stop offset="1" stop-color="#b98207"/></radialGradient>
+          <radialGradient id="ni-bBlue" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#bfe4ff"/><stop offset=".55" stop-color="#3f86e0"/><stop offset="1" stop-color="#1b4f9a"/></radialGradient>
+          <linearGradient id="ni-hatRed" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff5a52"/><stop offset="1" stop-color="#c3141f"/></linearGradient>
+          <radialGradient id="ni-fur" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#dfe5ee"/></radialGradient>
+          <radialGradient id="ni-bulbGlow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff3a6" stop-opacity=".95"/><stop offset=".45" stop-color="#ffe066" stop-opacity=".45"/><stop offset="1" stop-color="#ffe066" stop-opacity="0"/></radialGradient>
+          <radialGradient id="ni-bulbFill" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#fff6c2"/><stop offset="1" stop-color="#ffd75e"/></radialGradient>
+        </defs>
+        <rect id="ni-skyRect" width="1280" height="720" fill="url(#ni-sky)"/>
+        <ellipse id="ni-glowEl" cx="640" cy="372" rx="560" ry="300" fill="url(#ni-glow)"/>
+        <g id="ni-bgClouds"></g>
+        <g id="ni-snow"></g>
+        <g id="ni-corners"></g>
+        <g id="ni-gather"></g>
+        <g id="ni-lockup"></g>
+        <g id="ni-fx"></g>
+      </svg>
+    <button class="cs-skip" id="cs-skip" type="button" hidden>Saltar intro</button>
+    <div class="cs-ui cs-loading" id="cs-ui">
+      <button class="cs-play" id="cs-cta" type="button" aria-label="Comenzar" disabled>
+        <svg class="cs-anillo" viewBox="0 0 100 100" aria-hidden="true"><circle class="fondo" cx="50" cy="50" r="47"/><circle class="lleno" id="cs-fill" cx="50" cy="50" r="47" pathLength="100"/></svg>
+        <span class="cs-candy"></span>
+        <span class="cs-candy-centro"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.6Q4 2.3 4 2.9V13.1Q4 13.7 4.5 13.4L13 8.5Q13.6 8 13 7.5Z"/></svg></span>
+      </button>
+      <span class="cs-sr" id="cs-statusText" aria-live="polite">Preparando a Cloudio… 0 %</span>
+    </div>
+  </div>
+  <script src="splash/splash.js"></script>
+  <!-- SPLASH-FIN -->
+  <!-- Leyenda temporal de animaciones (se llena desde main.js) -->
+  <div id="legend" hidden>
+    <h2>Animaciones</h2>
+    <ul></ul>
+    <p>H: mostrar/ocultar · G: cantar gozo</p>
+  </div>
+
+  <img id="logo-calltech" src="Assets/marca/calltech-logo-blanco.png" alt="Calltech" />
+  <div id="top-bar">
+    <!-- Rueda de configuración: volumen de la voz y la música (main.js) -->
+    <div id="settings">
+      <button id="settings-btn" type="button" title="Configuración" aria-label="Configuración" aria-expanded="false" aria-controls="settings-menu">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915" /><circle cx="12" cy="12" r="3" /></svg>
+      </button>
+      <div id="settings-menu" role="dialog" aria-label="Configuración" hidden>
+        <h2>Configuración</h2>
+        <label for="vol-range">Volumen del gozo</label>
+        <div class="vol-row">
+          <button id="vol-mute" type="button" title="Silenciar" aria-label="Silenciar">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" />
+              <path class="wave" d="M16 9a5 5 0 0 1 0 6" /><path class="wave2" d="M19.364 18.364a9 9 0 0 0 0-12.728" />
+              <g class="x"><path d="m22 9-6 6" /><path d="m16 9 6 6" /></g>
+            </svg>
+          </button>
+          <input id="vol-range" type="range" min="0" max="100" step="1" value="100">
+          <span id="vol-value">100 %</span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Iconos: Lucide (ISC), los mismos de Assets/ -->
+  <div id="panel">
+    <div id="agent-status" class="status" data-state="connecting" role="status">
+      <span class="dot"></span><span class="label">Cargando a Cloudio…</span>
+    </div>
+
+    <div class="row main">
+      <button id="sing" class="btn" type="button" disabled>
+        <svg class="icon icon-note" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" />
+        </svg>
+        <svg class="icon icon-stop" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <rect x="5" y="5" width="14" height="14" rx="2.5" />
+        </svg>
+        <span class="label">Cantar gozo</span>
+        <svg class="acebo" viewBox="0 0 52 46" aria-hidden="true">
+          <path d="M24 24 C18 14 8 14 3 6 C9 7 10 3 14 6 C15 2 19 4 19 1 C24 7 30 12 24 24Z" fill="#2f8a3c" stroke="#1a5a24" stroke-width="1.5" stroke-linejoin="round" />
+          <path d="M24 24 C17 17 15 11 14 6" fill="none" stroke="#1a5a24" stroke-width="1.2" stroke-linecap="round" />
+          <path d="M26 22 C32 12 42 14 49 9 C47 15 51 17 47 20 C51 23 47 26 49 29 C41 28 33 30 26 22Z" fill="#3a9c46" stroke="#1a5a24" stroke-width="1.5" stroke-linejoin="round" />
+          <path d="M26 22 C34 22 41 20 47 16" fill="none" stroke="#1a5a24" stroke-width="1.2" stroke-linecap="round" />
+          <circle cx="20" cy="29" r="6" fill="#d8141f" stroke="#8a0a12" stroke-width="1.3" />
+          <circle cx="31" cy="30" r="6" fill="#e01822" stroke="#8a0a12" stroke-width="1.3" />
+          <circle cx="25" cy="38" r="6" fill="#c9101b" stroke="#8a0a12" stroke-width="1.3" />
+          <circle cx="18" cy="27" r="1.8" fill="#fff" opacity="0.85" />
+          <circle cx="29" cy="28" r="1.8" fill="#fff" opacity="0.85" />
+          <circle cx="23" cy="36" r="1.8" fill="#fff" opacity="0.85" />
+        </svg>
+      </button>
+      <button id="novena" class="btn" type="button" title="Abrir la novena" aria-haspopup="dialog">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M2 4h6a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2z" /><path d="M22 4h-6a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h7z" />
+        </svg>
+        <span class="label">Novena</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Revista de la novena (revista.js) -->
+  <div id="revista" role="dialog" aria-label="Novena de aguinaldos" hidden>
+    <button id="rv-cerrar" type="button" aria-label="Cerrar la novena">×</button>
+    <button id="rv-reiniciar" type="button" title="Volver al principio de la novena de hoy">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7" /><path d="M3 4v5h5" /></svg>
+      <span>Reiniciar</span>
+    </button>
+    <div id="rv-zoom" role="group" aria-label="Zoom de la novena">
+      <button id="rv-menos" type="button" aria-label="Alejar" title="Alejar (tecla −)">−</button>
+      <button id="rv-zoom-val" type="button" title="Tamaño normal (tecla 0)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>100 %</span></button>
+      <button id="rv-mas" type="button" aria-label="Acercar" title="Acercar (tecla +, o Ctrl + rueda del ratón)">+</button>
+    </div>
+    <nav id="rv-pasos" aria-label="Partes de la novena"><select id="rv-dia" aria-label="Día de la novena"></select></nav>
+    <div id="rv-visor"><div id="rv-escena"><div id="rv-libro"></div></div></div>
+    <p id="rv-aviso" hidden></p>
+    <div class="rv-barra">
+      <button id="rv-ant" class="btn secondary" type="button">‹ Anterior</button>
+      <span id="rv-pag"></span>
+      <button id="rv-sig" class="btn" type="button"><span class="label">Siguiente</span> ›</button>
+    </div>
+    <!-- Oraciones que se rezan durante la novena (el texto está en revista.js, ORACIONES) -->
+    <div id="rv-oraciones" role="group" aria-label="Oraciones">
+      <button type="button" data-oracion="padre"><span class="cruz">✝</span>Ver Padre Nuestro</button>
+      <button type="button" data-oracion="ave"><span class="cruz">✿</span>Ver Ave María</button>
+      <button type="button" data-oracion="gloria"><span class="cruz">✦</span>Ver Gloria al Padre</button>
+    </div>
+    <div id="rv-rezo" role="dialog" aria-modal="true" aria-labelledby="rv-rezo-titulo" hidden>
+      <div class="rv-rezo-hoja">
+        <button id="rv-rezo-cerrar" type="button" aria-label="Cerrar la oración">×</button>
+        <h2 id="rv-rezo-titulo"></h2>
+        <p class="rv-rezo-guia-leyenda"><span class="guia">● Quien dirige</span><span class="todos">● Todos responden</span></p>
+        <div id="rv-rezo-texto"></div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="main.js"></script>
+</body>
+</html>

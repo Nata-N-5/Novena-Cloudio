@@ -1,0 +1,42 @@
+{
+  "_ayuda": "Orden en que la revista recorre la novena (botón Siguiente) y oraciones que no están en el PDF. Después de cambiarlo: python tools/novena-desde-pdf.py \"ruta del PDF\"",
+  "orden": [
+    "oracion",
+    "consideracion",
+    "virgen",
+    "jose",
+    "gozos",
+    "nino"
+  ],
+  "nombres": {
+    "oracion": "Oración para todos los días",
+    "consideracion": "Consideración del día",
+    "virgen": "Oración a la Virgen María",
+    "jose": "Oración a San José",
+    "gozos": "Gozos",
+    "nino": "Oración al Niño Jesús"
+  },
+  "cortos": {
+    "oracion": "Oración",
+    "consideracion": "Día",
+    "virgen": "Virgen",
+    "jose": "San José",
+    "gozos": "Gozos",
+    "nino": "Niño Jesús"
+  },
+  "extras": [
+    {
+      "id": "nino",
+      "plantilla": 3,
+      "titulo": [
+        "Oración al",
+        "Niño Jesús"
+      ],
+      "parrafos": [
+        "Acuérdate, ¡oh, dulcísimo Niño Jesús!, que dijiste a la venerable Margarita del Santísimo Sacramento, y en persona suya a todos tus devotos estas palabras tan consoladoras para nuestra pobre humanidad agobiada y doliente: “Todo lo que quieras pedir, pídelo por los méritos de mi infancia y nada te será negado”. Llenos de confianza en Ti, oh Jesús, que eres la misma verdad, venimos a presentarte toda nuestra miseria.",
+        "Ayúdanos a llevar una vida santa, para conseguir una eternidad bienaventurada. Concédenos por los méritos de tu encarnación y de tu infancia, la gracia de la cual necesitamos tanto. Nos entregamos a Ti, ¡oh Niño omnipotente!, seguros de que no quedará frustrada nuestra esperanza y de que, en virtud de tu divina promesa, acogerás y responderás favorablemente nuestra súplica. Amén.",
+        "Gloria al Padre, y al Hijo, y al Espíritu Santo."
+      ]
+    }
+  ]
+}
