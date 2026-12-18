@@ -8,7 +8,10 @@
 // terminar, se vuelve a abrir con la estrofa siguiente resaltada.
 const BASE = 'Assets/novena/';
 const CIERRE_MS = 450; // lo que dura la animación de abrir o cerrar
-const ZOOM = { max: 3, hd: 1.3 }; // zoom máximo y desde cuándo se cargan las páginas en alta resolución
+// Zoom máximo (en el celular, con una sola página, se puede acercar más para leer), desde cuándo se cargan
+// las páginas en alta resolución, a cuánto acerca el doble toque y los ms máximos entre los dos toques
+const ZOOM = { max: 3, maxCelular: 5, hd: 1.3, dobleToque: 2.5, dobleToqueMs: 320 };
+const zoomMax = () => (window.innerWidth < 760 ? ZOOM.maxCelular : ZOOM.max);
 const INICIO = { mes: 12, dia: 16 }; // primer día de la novena
 const DIAS = 9;
 const GUARDADO = 'cloudio-novena'; // localStorage: por dónde van hoy
@@ -393,7 +396,7 @@ export function createRevista({ cantar, onOpenChange }) {
   // --- Zoom (para quien no ve bien): botones, Ctrl + rueda, pellizco y teclas + − 0 ---
   // (ax, ay) es el punto de la pantalla que se queda quieto; sin él, el centro del visor
   function setZoom(z, ax, ay) {
-    z = Math.min(ZOOM.max, Math.max(1, Math.round(z * 100) / 100));
+    z = Math.min(zoomMax(), Math.max(1, Math.round(z * 100) / 100));
     if (!data || z === zoom) return;
     const v = visor.getBoundingClientRect();
     ax ??= v.left + v.width / 2;
@@ -414,7 +417,7 @@ export function createRevista({ cantar, onOpenChange }) {
   function renderZoom() {
     zoomVal.textContent = `${Math.round(zoom * 100)} %`;
     zoomOut.disabled = zoom <= 1;
-    zoomIn.disabled = zoom >= ZOOM.max;
+    zoomIn.disabled = zoom >= zoomMax();
   }
 
   // Páginas en alta resolución (Assets/novena/hd): se cambian cuando ya cargaron, sin parpadeo
@@ -439,8 +442,8 @@ export function createRevista({ cantar, onOpenChange }) {
   }
 
   function zoomStep(dir) {
-    const levels = [1, 1.5, 2, 2.5, 3];
-    const z = dir > 0 ? levels.find((s) => s > zoom + 0.01) ?? ZOOM.max : [...levels].reverse().find((s) => s < zoom - 0.01) ?? 1;
+    const levels = [1, 1.5, 2, 2.5, 3, 4, 5].filter((s) => s <= zoomMax());
+    const z = dir > 0 ? levels.find((s) => s > zoom + 0.01) ?? zoomMax() : [...levels].reverse().find((s) => s < zoom - 0.01) ?? 1;
     setZoom(z);
     showHighlight();
   }
@@ -467,22 +470,47 @@ export function createRevista({ cantar, onOpenChange }) {
     const [a, b] = e.touches;
     return { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 };
   };
+  // Mientras se pellizca el libro solo se escala con CSS (fluido); al soltar se rearma al tamaño nuevo
+  function vistaPellizco(now) {
+    const z = Math.min(zoomMax(), Math.max(1, pinch.zoom * (now.d / pinch.d)));
+    pinch.z = z;
+    pinch.now = now;
+    bookEl.style.transform = `translate(${now.x - pinch.x}px, ${now.y - pinch.y}px) scale(${z / pinch.zoom})`;
+  }
+  function terminarPellizco() {
+    const { z, now, x, y } = pinch;
+    pinch = null;
+    bookEl.style.transform = bookEl.style.transformOrigin = '';
+    if (z === undefined) return;
+    setZoom(z, x, y);
+    visor.scrollLeft -= now.x - x;
+    visor.scrollTop -= now.y - y;
+  }
+  // Doble toque: acerca donde se tocó; si ya está acercado, vuelve al tamaño normal
+  let toque = null, ultimoToque = null;
+  function dobleToque(x, y) {
+    if (zoom > 1) setZoom(1);
+    else setZoom(ZOOM.dobleToque, x, y);
+  }
   visor.addEventListener('touchstart', (e) => {
     if (e.touches.length >= 2) {
+      const r = bookEl.getBoundingClientRect();
       pinch = { ...touchInfo(e), zoom };
-      drag = null;
-    } else if (zoom > 1) {
+      bookEl.style.transformOrigin = `${pinch.x - r.left}px ${pinch.y - r.top}px`;
+      drag = toque = null;
+    } else {
       const t = e.touches[0];
-      drag = { x: t.clientX, y: t.clientY, l: visor.scrollLeft, t: visor.scrollTop };
+      toque = { x: t.clientX, y: t.clientY, t: performance.now() };
+      if (zoom > 1) drag = { x: t.clientX, y: t.clientY, l: visor.scrollLeft, t: visor.scrollTop };
     }
     if (zoom > 1 || pinch) e.stopPropagation();
   }, { capture: true, passive: true });
   visor.addEventListener('touchmove', (e) => {
+    const t = e.touches[0];
+    if (toque && Math.hypot(t.clientX - toque.x, t.clientY - toque.y) > 10) toque = null; // ya no es un toque
     if (pinch && e.touches.length >= 2) {
-      const now = touchInfo(e);
-      setZoom(pinch.zoom * (now.d / pinch.d), now.x, now.y);
+      vistaPellizco(touchInfo(e));
     } else if (drag) {
-      const t = e.touches[0];
       visor.scrollLeft = drag.l - (t.clientX - drag.x);
       visor.scrollTop = drag.t - (t.clientY - drag.y);
     } else return;
@@ -491,9 +519,25 @@ export function createRevista({ cantar, onOpenChange }) {
   }, { capture: true, passive: false });
   visor.addEventListener('touchend', (e) => {
     const wasZooming = zoom > 1 || pinch;
-    if (e.touches.length < 2) pinch = null;
+    if (pinch && e.touches.length < 2) terminarPellizco();
     if (!e.touches.length) drag = null;
+    if (toque && !e.touches.length && performance.now() - toque.t < 300) {
+      const a = ultimoToque;
+      if (a && toque.t - a.t < ZOOM.dobleToqueMs && Math.hypot(toque.x - a.x, toque.y - a.y) < 40) {
+        dobleToque(toque.x, toque.y);
+        ultimoToque = toque = null;
+        e.preventDefault(); // que no llegue como clic (ni pase la página)
+        e.stopPropagation();
+        return;
+      }
+      ultimoToque = toque;
+    }
+    toque = null;
     if (wasZooming) e.stopPropagation();
+  }, { capture: true, passive: false });
+  visor.addEventListener('touchcancel', () => {
+    if (pinch) terminarPellizco();
+    drag = toque = null;
   }, true);
   visor.addEventListener('wheel', (e) => {
     if (!e.ctrlKey && !e.metaKey) return; // la rueda sola desplaza la página con zoom
