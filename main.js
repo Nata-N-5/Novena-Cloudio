@@ -137,7 +137,9 @@ let dragFrom = null;
 const canvas = renderer.domElement;
 
 // Acercar la cámara a Cloudio: pellizco con dos dedos (celular) o rueda del mouse; doble toque vuelve
-const ACERCAR = { max: 2.6, suavizado: 0.09 }; // suavizado: s que tarda en recorrer ~63 % del camino // cuánto se puede acercar (× el encuadre normal)
+// max: cuánto se puede acercar (× el encuadre normal; igual nunca se mete dentro de Cloudio, ver limiteAcercar)
+// suavizado: s que tarda en recorrer ~63 % del camino · dobleToque: ms máximos entre los dos toques
+const ACERCAR = { max: 5, suavizado: 0.09, dobleToque: 320 };
 let acercarObjetivo = 1, acercar = 1;
 const punteros = new Map(); // dedos (o mouse) sobre la escena
 let pellizco = null;
@@ -145,7 +147,16 @@ const distanciaDedos = () => {
   const [a, b] = punteros.values();
   return Math.hypot(a.x - b.x, a.y - b.y) || 1;
 };
-const setAcercar = (z) => (acercarObjetivo = THREE.MathUtils.clamp(z, 1, ACERCAR.max));
+const setAcercar = (z) => (acercarObjetivo = THREE.MathUtils.clamp(z, 1, limiteAcercar()));
+// Doble toque (en el celular no siempre llega dblclick): si está acercado se aleja; si no, pone a Cloudio de frente
+let ultimoToque = null, dobleToqueEn = 0;
+function dobleToque(e) {
+  // el celular a veces manda además su propio dblclick: no contarlo dos veces
+  if (e?.type === 'dblclick' && performance.now() - dobleToqueEn < 600) return;
+  dobleToqueEn = performance.now();
+  if (acercarObjetivo > 1) setAcercar(1);
+  else rotTarget.x = rotTarget.y = 0;
+}
 
 let downAt = null;
 canvas.addEventListener('pointerdown', (e) => {
@@ -186,7 +197,15 @@ function endDrag(e) {
 }
 canvas.addEventListener('pointerup', (e) => {
   // Un clic (sin arrastrar) sobre el librito abre la novena
-  if (downAt && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 6 && pickBook(e)) revista.open();
+  const toque = downAt && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 6;
+  if (toque && pickBook(e)) revista.open();
+  else if (toque && e.pointerType !== 'mouse') {
+    const ahora = performance.now();
+    if (ultimoToque && ahora - ultimoToque.t < ACERCAR.dobleToque && Math.hypot(e.clientX - ultimoToque.x, e.clientY - ultimoToque.y) < 40) {
+      dobleToque();
+      ultimoToque = null;
+    } else ultimoToque = { t: ahora, x: e.clientX, y: e.clientY };
+  }
   downAt = null;
   endDrag(e);
 });
@@ -204,11 +223,7 @@ function pickBook(e) {
   return raycaster.intersectObject(navidad.book, false).length > 0;
 }
 
-canvas.addEventListener('dblclick', () => {
-  rotTarget.x = 0;
-  rotTarget.y = 0;
-  setAcercar(1);
-});
+canvas.addEventListener('dblclick', dobleToque); // con el mouse (los toques ya se contaron en pointerup)
 
 // --- Morph targets ---
 // Cada entrada: { mesh, indices: { A: idx, O: idx, ... } }
@@ -964,7 +979,14 @@ function frameCamera() {
   encuadrar();
   camBase.copy(camera.position);
   camFoco.set(0, charSize.y * 0.22, 0);
+  acercarObjetivo = Math.min(acercarObjetivo, limiteAcercar());
   aplicarAcercar();
+}
+// Lo más cerca que puede llegar la cámara a la cara sin atravesar a Cloudio (ni la visera del gorro)
+function limiteAcercar() {
+  if (!charSize) return 1;
+  const minimo = charSize.z * 0.5 + charSize.y * 0.12;
+  return THREE.MathUtils.clamp(camBase.distanceTo(camFoco) / minimo, 1, ACERCAR.max);
 }
 function aplicarAcercar() {
   camera.position.copy(camBase).sub(camFoco).divideScalar(acercar).add(camFoco);
