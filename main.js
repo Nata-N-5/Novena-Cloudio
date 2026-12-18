@@ -136,14 +136,38 @@ const pivotRot = { x: 0, y: 0 }; // giro con arrastre ya suavizado
 let dragFrom = null;
 const canvas = renderer.domElement;
 
+// Acercar la cámara a Cloudio: pellizco con dos dedos (celular) o rueda del mouse; doble toque vuelve
+const ACERCAR = { max: 2.6, suavizado: 0.09 }; // suavizado: s que tarda en recorrer ~63 % del camino // cuánto se puede acercar (× el encuadre normal)
+let acercarObjetivo = 1, acercar = 1;
+const punteros = new Map(); // dedos (o mouse) sobre la escena
+let pellizco = null;
+const distanciaDedos = () => {
+  const [a, b] = punteros.values();
+  return Math.hypot(a.x - b.x, a.y - b.y) || 1;
+};
+const setAcercar = (z) => (acercarObjetivo = THREE.MathUtils.clamp(z, 1, ACERCAR.max));
+
 let downAt = null;
 canvas.addEventListener('pointerdown', (e) => {
+  punteros.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  canvas.setPointerCapture(e.pointerId);
+  if (punteros.size >= 2) {
+    // segundo dedo: deja de girar y empieza el pellizco
+    pellizco = { d: distanciaDedos(), z: acercarObjetivo };
+    dragFrom = downAt = null;
+    return;
+  }
   dragFrom = { x: e.clientX, y: e.clientY };
   downAt = { x: e.clientX, y: e.clientY };
   canvas.setPointerCapture(e.pointerId);
   canvas.style.cursor = 'grabbing';
 });
 canvas.addEventListener('pointermove', (e) => {
+  if (punteros.has(e.pointerId)) punteros.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pellizco) {
+    if (punteros.size >= 2) setAcercar(pellizco.z * (distanciaDedos() / pellizco.d));
+    return;
+  }
   if (!dragFrom) {
     const over = pickBook(e);
     navidad?.setBookHover(over);
@@ -154,7 +178,9 @@ canvas.addEventListener('pointermove', (e) => {
   rotTarget.x = THREE.MathUtils.clamp(rotTarget.x + (e.clientY - dragFrom.y) * ROTATE_SPEED, -MAX_PITCH, MAX_PITCH);
   dragFrom = { x: e.clientX, y: e.clientY };
 });
-function endDrag() {
+function endDrag(e) {
+  punteros.delete(e?.pointerId);
+  if (punteros.size < 2) pellizco = null;
   dragFrom = null;
   canvas.style.cursor = 'grab';
 }
@@ -162,8 +188,12 @@ canvas.addEventListener('pointerup', (e) => {
   // Un clic (sin arrastrar) sobre el librito abre la novena
   if (downAt && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 6 && pickBook(e)) revista.open();
   downAt = null;
-  endDrag();
+  endDrag(e);
 });
+canvas.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  setAcercar(acercarObjetivo * Math.exp(-e.deltaY * 0.0015));
+}, { passive: false });
 canvas.addEventListener('pointercancel', endDrag);
 const raycaster = new THREE.Raycaster();
 function pickBook(e) {
@@ -177,6 +207,7 @@ function pickBook(e) {
 canvas.addEventListener('dblclick', () => {
   rotTarget.x = 0;
   rotTarget.y = 0;
+  setAcercar(1);
 });
 
 // --- Morph targets ---
@@ -906,6 +937,8 @@ function animate() {
   pivot.rotation.x = pivotRot.x;
   pivot.rotation.y = pivotRot.y;
 
+  updateAcercar(dt);
+
   pivot.updateMatrixWorld(true);
   navidad?.update(dt, clock.elapsedTime);
 
@@ -923,8 +956,27 @@ const CAMARA_MIN = 0.22; // lo más baja que puede ponerse la cámara para ver e
 const TECHO_MARGEN = 0.035; // la punta del techo de la casa queda a la vista, a esto del borde de arriba × alto de la pantalla
 let charSize = null;
 
+// La cámara se acerca en línea recta hacia la cara de Cloudio: la cara queda en el mismo lugar de la pantalla y crece
+const camBase = new THREE.Vector3();
+const camFoco = new THREE.Vector3();
 function frameCamera() {
   if (!charSize) return;
+  encuadrar();
+  camBase.copy(camera.position);
+  camFoco.set(0, charSize.y * 0.22, 0);
+  aplicarAcercar();
+}
+function aplicarAcercar() {
+  camera.position.copy(camBase).sub(camFoco).divideScalar(acercar).add(camFoco);
+}
+function updateAcercar(dt) {
+  if (!charSize || acercarObjetivo === acercar) return;
+  acercar += (acercarObjetivo - acercar) * (1 - Math.exp(-dt / ACERCAR.suavizado));
+  if (Math.abs(acercarObjetivo - acercar) < 1e-3) acercar = acercarObjetivo;
+  aplicarAcercar();
+}
+
+function encuadrar() {
   const panel = document.getElementById('panel');
   const freeTop = panel.getBoundingClientRect().top - 12; // px libres desde arriba hasta el panel
   const free = THREE.MathUtils.clamp(freeTop / window.innerHeight, 0.4, 1);
